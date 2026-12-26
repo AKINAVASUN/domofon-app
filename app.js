@@ -46,6 +46,8 @@ const EN = {
   'Звонок': 'Call', 'с двери ': 'from door ', 'Нет снимка': 'No snapshot', 'вызов идёт': 'call in progress',
   'Проверить уведомление': 'Test notification', 'Панель отправляет уведомление': 'The panel is sending a notification',
   'После нажатия сверните приложение: через несколько секунд должно прийти уведомление.': 'After tapping, minimize the app: a notification should arrive in a few seconds.',
+  'Пароль брокера': 'Broker password', 'Без пароля': 'None', 'Для flespi не нужен, оставьте пустым': 'Not needed for flespi, leave empty',
+  'Убрать пароль': 'Remove password', 'Пароль убран, подключаюсь': 'Password removed, connecting', 'Токен flespi или логин': 'flespi token or login',
   'Сохранить': 'Save', 'Сохранено, подключаюсь': 'Saved, connecting', 'Проверьте адрес: он начинается с wss://': 'Check the address: it starts with wss://',
   'Тема: латинские буквы, цифры, - _ /': 'Topic: Latin letters, digits, - _ /', 'Обновить': 'Refresh'
 };
@@ -84,7 +86,7 @@ function connect() {
   if (M) { M.onstate = null; M.close(); M = null; }
   if (!tok()) { st.link = 'notoken'; render(); return; }
   st.link = 'connecting'; render();
-  const m = M = new Mqtt(st.url, { user: tok(), id: 'iphone-' + Math.random().toString(36).slice(2, 10), keepalive: 45 });
+  const m = M = new Mqtt(st.url, { user: tok(), pass: S.getItem('bpass') || '', id: 'iphone-' + Math.random().toString(36).slice(2, 10), keepalive: 45 });
   m.onmessage = onMsg;
   m.onstate = (up, why) => {
     if (m !== M) return;
@@ -235,8 +237,11 @@ function settings() {
       ${pushOn ? `<button class="btn" id="pusht" style="margin-top:10px">${t('Проверить уведомление')}</button><div class="small muted" style="margin-top:8px">${t('После нажатия сверните приложение: через несколько секунд должно прийти уведомление.')}</div>` : ''}</div></div>
     <div class="gh">${t('Подключение')}</div>
     <div class="card"><div class="it" style="flex-direction:column;align-items:stretch;gap:10px">
-      <div class="row"><b class="grow">${t('Токен flespi')}</b><span class="small muted">${tok() ? t('Сохранён') : t('Не вписан')}</span></div>
+      <div class="row"><b class="grow">${t('Токен flespi или логин')}</b><span class="small muted">${tok() ? t('Сохранён') : t('Не вписан')}</span></div>
       <input id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${tok() ? t('Новый токен, чтобы заменить') : t('Вставьте токен')}">
+      <div class="row"><b class="grow">${t('Пароль брокера')}</b><span class="small muted">${S.getItem('bpass') ? t('Сохранён') : t('Без пароля')}</span></div>
+      <input id="bpass" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t('Для flespi не нужен, оставьте пустым')}">
+      ${S.getItem('bpass') ? `<button class="btn" id="bpdel">${t('Убрать пароль')}</button>` : ''}
       <label class="small muted">${t('Адрес брокера (WebSocket)')}</label><input id="url" value="${esc(st.url)}" autocapitalize="off" spellcheck="false">
       <label class="small muted">${t('Тема')}</label><input id="topic" value="${esc(st.topic)}" autocapitalize="off" spellcheck="false">
       <button class="btn main" id="save">${t('Сохранить и подключиться')}</button>
@@ -258,6 +263,7 @@ document.addEventListener('click', e => {
   else if (d.clip) clipOpen(+d.clip, +d.cd);
   else if (d.lang) { LANG = d.lang; S.setItem('lang', LANG); document.documentElement.lang = LANG; render(); }
   else if (b.id === 'save') saveConn();
+  else if (b.id === 'bpdel') { S.removeItem('bpass'); toast(t('Пароль убран, подключаюсь')); render(); retry = 1; connect(); }
   else if (b.id === 'pushb') togglePush();
   else if (b.id === 'pusht') { if (cmd('pushtest')) toast(t('Панель отправляет уведомление')); else toast(t('Нет связи с брокером')); }
 });
@@ -266,6 +272,7 @@ function saveConn() {
   if (!/^wss:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[\w\-./]*)?$/.test(url)) return toast(t('Проверьте адрес: он начинается с wss://'));
   if (!/^[A-Za-z0-9_\-/]{1,40}$/.test(topic)) return toast(t('Тема: латинские буквы, цифры, - _ /'));
   if (v) S.setItem('tok', v);
+  const bp = $('bpass').value; if (bp) S.setItem('bpass', bp); $('bpass').value = '';
   S.setItem('url', url); S.setItem('topic', topic); st.url = url; st.topic = topic;
   $('tok').value = '';
   toast(t('Сохранено, подключаюсь')); retry = 1; connect();
