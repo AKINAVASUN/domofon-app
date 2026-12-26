@@ -51,7 +51,14 @@ const EN = {
   'Пароль брокера': 'Broker password', 'Без пароля': 'None', 'Для flespi не нужен, оставьте пустым': 'Not needed for flespi, leave empty',
   'Убрать пароль': 'Remove password', 'Пароль убран, подключаюсь': 'Password removed, connecting', 'Токен flespi или логин': 'flespi token or login',
   'Сохранить': 'Save', 'Сохранено, подключаюсь': 'Saved, connecting', 'Проверьте адрес: он начинается с wss://': 'Check the address: it starts with wss://',
-  'Тема: латинские буквы, цифры, - _ /': 'Topic: Latin letters, digits, - _ /', 'Обновить': 'Refresh'
+  'Тема: латинские буквы, цифры, - _ /': 'Topic: Latin letters, digits, - _ /', 'Обновить': 'Refresh',
+  'Все дни': 'All days', 'Календарь': 'Calendar', 'Выбрать день в календаре': 'Pick a day in the calendar', 'Нет событий в этот день': 'No events on this day',
+  'Подтверждение открытия': 'Unlock confirmation', 'Вопрос «Открыть дверь?»': 'Question “Unlock door?”', 'PIN приложения': 'App PIN', 'Без подтверждения': 'No confirmation',
+  'Любой, у кого телефон, откроет дверь': 'Anyone holding the phone can open the door', 'Сменить PIN': 'Change PIN',
+  'Подтвердите смену способа открытия': 'Confirm the change of unlock method', 'Новый PIN для открытия двери': 'New PIN for unlocking the door',
+  'Повторите PIN': 'Repeat the PIN', 'От 4 до 8 цифр': '4 to 8 digits', 'PIN не совпал, способ не изменён': 'PINs did not match, method not changed',
+  'Неверный PIN': 'Wrong PIN', 'Много неверных PIN, подождите ': 'Too many wrong PINs, wait ', ' с': ' s', 'Отмена': 'Cancel', 'Подтвердить': 'Confirm', 'Далее': 'Next',
+  'Способ открытия: ': 'Unlock method: ', 'Способ не изменён': 'Method not changed', 'Замок не открыт': 'Not unlocked'
 };
 const S = localStorage;
 let LANG = S.getItem('lang') || ((navigator.language || 'ru').startsWith('ru') ? 'ru' : 'en');
@@ -210,11 +217,18 @@ function home(l) {
       <span class="small"><b>${hm(c.ts)}</b> <span class="muted">${dayName(c.ts) === t('Сегодня') ? '' : dayName(c.ts)}</span></span></button>`).join('')}</div>` : `<div class="muted">${t('Вызовов пока не было')}</div>`}
     <button class="statusrow" data-go="set">${ic('cloud', 18)}<span class="grow">${t('Брокер')}: ${esc(st.url.replace(/^wss:\/\//, '').split('/')[0])} · ${esc(l[1])}</span></button>`;
 }
+const dayKey = ts => { const d = new Date(ts * 1000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 function log() {
-  const f = st.filter, list = st.calls.filter(c => f === 'all' || (f === 'missed' ? c.st === 'missed' : f === 'motion' ? c.st === 'motion' : c.door === +f));
+  const f = st.filter, jd = st.jday || '';
+  const days = [...new Set(st.calls.map(c => dayKey(c.ts)))];
+  if (jd && !days.includes(jd)) days.push(jd);
+  const list = st.calls.filter(c => (f === 'all' || (f === 'missed' ? c.st === 'missed' : f === 'motion' ? c.st === 'motion' : c.door === +f)) && (!jd || dayKey(c.ts) === jd));
   let html = `<h1>${t('Журнал')}</h1><div class="chips">${[['all', 'Все события'], ['missed', 'Пропущенные'], ['1', 'Дверь 1'], ['2', 'Дверь 2'], ['motion', 'Движение']].map(x =>
-    `<button data-f="${x[0]}" aria-pressed="${f === x[0]}">${x[0] === '1' || x[0] === '2' ? t('Дверь ') + x[0] : t(x[1])}</button>`).join('')}</div>`;
-  if (!list.length) html += `<div class="muted">${t('Нет событий')}</div>`;
+    `<button data-f="${x[0]}" aria-pressed="${f === x[0]}">${x[0] === '1' || x[0] === '2' ? t('Дверь ') + x[0] : t(x[1])}</button>`).join('')}</div>
+    <div class="chips"><button data-jday="" aria-pressed="${!jd}">${t('Все дни')}</button>${days.map(k =>
+    `<button data-jday="${k}" aria-pressed="${k === jd}">${esc(dayName(new Date(k + 'T12:00').getTime() / 1000))}</button>`).join('')}
+    <label class="cal" aria-label="${t('Выбрать день в календаре')}">${ic('clock', 14)}${t('Календарь')}<input type="date" id="jcal" max="${dayKey(Date.now() / 1000)}" value="${jd}"></label></div>`;
+  if (!list.length) html += `<div class="muted">${jd ? t('Нет событий в этот день') : t('Нет событий')}</div>`;
   let day = '';
   list.forEach((c, i) => {
     const dn = dayName(c.ts);
@@ -238,6 +252,8 @@ function settings() {
       <button class="btn ${pushOn ? '' : 'main'}" id="pushb">${pushOn ? t('Выключить уведомления') : t('Включить уведомления')}</button>
       ${pushOn ? `<label class="row" style="margin-top:10px;gap:10px"><input type="checkbox" id="pushm" ${S.getItem('pushm') === '0' ? '' : 'checked'} style="width:22px;height:22px"><span class="grow">${t('Уведомлять о движении у двери')}</span></label>` : ''}
       ${pushOn ? `<button class="btn" id="pusht" style="margin-top:10px">${t('Проверить уведомление')}</button><div class="small muted" style="margin-top:8px">${t('После нажатия сверните приложение: через несколько секунд должно прийти уведомление.')}</div>` : ''}</div></div>
+    <div class="gh">${t('Подтверждение открытия')}</div>
+    <div class="card">${['ask', 'pin', 'none'].map(m => `<button class="it" data-auth="${m}" aria-pressed="${authMode() === m}" style="width:100%;text-align:left">${ic(m === 'none' ? 'eye' : 'lock')}<span class="grow">${authName(m)}${m === 'none' ? `<span class="small muted" style="display:block">${t('Любой, у кого телефон, откроет дверь')}</span>` : ''}${m === 'pin' && authMode() === 'pin' ? `<span class="small muted" style="display:block">${t('Сменить PIN')}</span>` : ''}</span>${authMode() === m ? '✓' : ''}</button>`).join('')}</div>
     <div class="gh">${t('Подключение')}</div>
     <div class="card"><div class="it" style="flex-direction:column;align-items:stretch;gap:10px">
       <div class="row"><b class="grow">${t('Токен flespi или логин')}</b><span class="small muted">${tok() ? t('Сохранён') : t('Не вписан')}</span></div>
@@ -250,7 +266,7 @@ function settings() {
       <button class="btn main" id="save">${t('Сохранить и подключиться')}</button>
       <div class="small muted">${t('Токен хранится только на этом iPhone. Для каждого телефона заведите свой токен flespi с правами только на тему домофона.')}</div>
     </div></div>
-    <div class="small muted" style="text-align:center">${t('Домофон')} 2.0 · ${esc(linkText()[1])}</div>`;
+    <div class="small muted" style="text-align:center">${t('Домофон')} 2.1 · ${esc(linkText()[1])}</div>`;
 }
 
 /* ---------- нажатия ---------- */
@@ -260,6 +276,8 @@ document.addEventListener('click', e => {
   if (d.tab) { st.tab = d.tab; render(); $('main').scrollTop = 0; }
   else if (d.go) { st.tab = d.go; if (d.f) st.filter = d.f; render(); $('main').scrollTop = 0; }
   else if (d.f) { st.filter = d.f; render(); }
+  else if (d.jday !== undefined) { st.jday = d.jday; render(); }
+  else if (d.auth) authChange(d.auth);
   else if (d.door) { st.door = +d.door; S.setItem('door', d.door); render(); }
   else if (d.live) liveOpen(+d.live, false);
   else if (d.open) askOpen(+d.open);
@@ -270,6 +288,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'pushb') togglePush();
   else if (b.id === 'pusht') { if (cmd('pushtest')) toast(t('Панель отправляет уведомление')); else toast(t('Нет связи с брокером')); }
 });
+document.addEventListener('change', e => { if (e.target.id === 'jcal' && e.target.value) { st.jday = e.target.value; render(); } });
 function saveConn() {
   const v = $('tok').value.trim(), url = $('url').value.trim(), topic = $('topic').value.trim();
   if (!/^wss:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[\w\-./]*)?$/.test(url)) return toast(t('Проверьте адрес: он начинается с wss://'));
@@ -470,9 +489,67 @@ function talkOff(quiet) {
 }
 
 /* ---------- замок ---------- */
-function askOpen(d) {
-  const ok = confirm(t('Открыть дверь ') + d + t('?'));
-  if (!ok) return;
+function askOpen(d) { authAsk(t('Открыть дверь ') + d + t('?'), () => doOpen(d), w => toast(t('Замок не открыт') + (w ? ': ' + w : ''))); }
+
+/* Подтверждение открытия: 'ask' (по умолчанию) вопрос, 'pin' свой PIN (хранится только PBKDF2-хэш с солью), 'none' без подтверждения.
+ * Сменить способ можно только после подтверждения текущим. */
+const authMode = () => { const m = S.getItem('auth') || 'ask'; return m === 'pin' && !S.getItem('pinHash') ? 'ask' : m; };
+const authName = m => m === 'pin' ? t('PIN приложения') : m === 'none' ? t('Без подтверждения') : t('Вопрос «Открыть дверь?»');
+async function pinHash(salt, pin) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 100000, hash: 'SHA-256' }, k, 256);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function pinBox(title, btn, cb) {
+  const w = document.createElement('div');
+  w.className = 'pinbox';
+  w.innerHTML = `<form class="card"><b>${esc(title)}</b><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="${t('От 4 до 8 цифр')}">
+    <div class="small miss" hidden></div><div class="row"><button type="button" class="btn grow">${t('Отмена')}</button><button class="btn main grow">${esc(btn)}</button></div></form>`;
+  document.body.appendChild(w);
+  const inp = w.querySelector('input'), er = w.querySelector('.miss'), close = () => w.remove();
+  w.querySelector('button[type=button]').onclick = () => { close(); cb(null); };
+  w.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const v = inp.value;
+    if (!/^\d{4,8}$/.test(v)) { er.textContent = t('От 4 до 8 цифр'); er.hidden = false; return; }
+    cb(v, m => { if (!m) return close(); er.textContent = m; er.hidden = false; inp.value = ''; inp.focus(); });
+  };
+  setTimeout(() => inp.focus(), 50);
+}
+function authAsk(title, ok, fail) {
+  const m = authMode();
+  if (m === 'none') return ok();
+  if (m === 'ask') return confirm(title) ? ok() : fail('');
+  const wait = +(S.getItem('pinUntil') || 0) - Date.now();
+  if (wait > 0) return fail(t('Много неверных PIN, подождите ') + Math.ceil(wait / 1000) + t(' с'));
+  pinBox(title, t('Подтвердить'), async (v, done) => {
+    if (v === null) return fail('');
+    if (await pinHash(S.getItem('pinSalt'), v) === S.getItem('pinHash')) { S.setItem('pinBad', 0); done(); return ok(); }
+    const bad = +(S.getItem('pinBad') || 0) + 1;
+    if (bad >= 5) { S.setItem('pinBad', 0); S.setItem('pinUntil', Date.now() + 60000); done(); return fail(t('Много неверных PIN, подождите ') + 60 + t(' с')); }
+    S.setItem('pinBad', bad); done(t('Неверный PIN'));
+  });
+}
+function authChange(to) {
+  const cur = authMode();
+  if (to === cur && to !== 'pin') return;
+  authAsk(t('Подтвердите смену способа открытия'), () => {
+    if (to !== 'pin') { S.setItem('auth', to); toast(t('Способ открытия: ') + authName(to)); return render(); }
+    pinBox(t('Новый PIN для открытия двери'), t('Далее'), (p1, done1) => {
+      if (p1 === null) return;
+      done1();
+      pinBox(t('Повторите PIN'), t('Подтвердить'), async (p2, done2) => {
+        if (p2 === null) return;
+        done2();
+        if (p1 !== p2) return toast(t('PIN не совпал, способ не изменён'));
+        const salt = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+        S.setItem('pinSalt', salt); S.setItem('pinHash', await pinHash(salt, p1)); S.setItem('pinBad', 0); S.setItem('auth', 'pin');
+        toast(t('Способ открытия: ') + authName('pin')); render();
+      });
+    });
+  }, w => toast(t('Способ не изменён') + (w ? ': ' + w : '')));
+}
+function doOpen(d) {
   if ($('lv').hidden || LV.d !== d) { liveOpen(d, false); }
   LV.unlock = d; LV.opening = false;
   lvSay(t('Открываю дверь ') + d + '…');

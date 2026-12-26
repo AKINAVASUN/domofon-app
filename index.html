@@ -59,6 +59,10 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chips button{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border);font-size:13px;font-weight:700;white-space:nowrap}
 .chips button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.chips .cal{position:relative;display:flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border);font-size:13px;font-weight:700;white-space:nowrap;flex:none}
+.chips .cal input{position:absolute;inset:0;opacity:0;width:100%;padding:0;border:0}
+.pinbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.pinbox form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;padding:18px}
 .gh{margin:4px 0 0 4px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .lt{width:76px;height:52px;border-radius:10px;background:var(--video);overflow:hidden;flex-shrink:0}
 .lt img{width:100%;height:100%;object-fit:cover}
