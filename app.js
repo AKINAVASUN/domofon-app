@@ -4,6 +4,7 @@
 
 /* ---------- язык ---------- */
 const EN = {
+  'Кадра пока нет': 'No frame yet', 'Кадр сохранён': 'Frame saved', 'Сохранить кадр': 'Save frame', 'Во весь экран': 'Full screen',
   'Главная': 'Home', 'Журнал': 'Activity', 'Настройки': 'Settings', 'Домофон': 'Intercom',
   'Панель на связи': 'Panel online', 'Панель не в сети': 'Panel offline', 'Нет связи с брокером': 'No broker connection',
   'Подключение…': 'Connecting…', 'Не вписан токен': 'No token entered', 'Дверь ': 'Door ', 'Смотреть': 'Live view',
@@ -357,6 +358,7 @@ function lvButtons() {
   $('lvt').className = 'tile' + (LV.talk || (st.ring && st.ring.door === LV.d) ? ' main' : '');
   $('lvo').innerHTML = ic('lock') + t('Открыть');
   $('lvx').textContent = t('Закрыть');
+  $('lvp').setAttribute('aria-label', t('Сохранить кадр')); $('lvf').setAttribute('aria-label', t('Во весь экран'));
   $('lvcall').hidden = !(st.ring && st.ring.door === LV.d);
   $('lvcall').textContent = t('Звонят в дверь ') + LV.d;
 }
@@ -378,6 +380,7 @@ function lvStart(d) {
   if (!M || !M.up) lvSay(t('Нет связи'));
 }
 function liveClose(fromBack) {
+  lvFull(false);
   if ($('lv').hidden) return;
   if (LV.talk) talkOff(false);
   clearInterval(LV.keep); clearInterval(LV.clock); LV.unlock = 0;
@@ -398,6 +401,27 @@ function viewState(j) {
 }
 $('lvm').onclick = () => { LV.muted = !LV.muted; lvButtons(); };
 $('lvx').onclick = () => liveClose(false);
+/* полный экран: настоящий там, где браузер умеет (Android), иначе кадр на весь экран без кнопок (iPhone) */
+function lvFull(on) {
+  const ov = $('lv');
+  if (!on) { ov.classList.remove('full'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); return; }
+  ov.classList.add('full');
+  if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+}
+$('lvf').onclick = () => lvFull(!$('lv').classList.contains('full'));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('lv').classList.remove('full'); });
+$('lvp').onclick = () => {
+  const p = n => (n < 10 ? '0' : '') + n, d = new Date();
+  const name = 'door' + (LV.d || '') + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.jpg';
+  cv.toBlob(b => {
+    if (!b) return toast(t('Кадра пока нет'));
+    const file = new File([b], name, { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }   /* iPhone: «Сохранить изображение» */
+    const a = document.createElement('a'), u = URL.createObjectURL(b);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 5000); toast(t('Кадр сохранён'));
+  }, 'image/jpeg', 0.92);
+};
 $('lvo').onclick = () => askOpen(LV.d);
 $('lvd').onclick = e => { const b = e.target.closest('[data-ld]'); if (b && +b.dataset.ld !== LV.d) lvStart(+b.dataset.ld); };
 $('lvt').onclick = () => { if (LV.talk) { talkOff(false); lvSay(t('Разговор закончен')); } else talkOn(); };
