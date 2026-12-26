@@ -44,6 +44,8 @@ const EN = {
     'The token is stored only on this iPhone. Make a separate flespi token for each phone, limited to the intercom topic.',
   'Брокер': 'Broker', 'Пропущенный звонок, дверь ': 'Missed call, door ', 'Ответили с телефона': 'Answered on a phone',
   'Звонок': 'Call', 'с двери ': 'from door ', 'Нет снимка': 'No snapshot', 'вызов идёт': 'call in progress',
+  'Проверить уведомление': 'Test notification', 'Панель отправляет уведомление': 'The panel is sending a notification',
+  'После нажатия сверните приложение: через несколько секунд должно прийти уведомление.': 'After tapping, minimize the app: a notification should arrive in a few seconds.',
   'Сохранить': 'Save', 'Сохранено, подключаюсь': 'Saved, connecting', 'Проверьте адрес: он начинается с wss://': 'Check the address: it starts with wss://',
   'Тема: латинские буквы, цифры, - _ /': 'Topic: Latin letters, digits, - _ /', 'Обновить': 'Refresh'
 };
@@ -229,7 +231,8 @@ function settings() {
     <div class="gh">${t('Уведомления о звонке')}</div>
     <div class="card"><div class="it">${ic('bell')}<span class="grow">${t('Уведомления о звонке')}</span><span class="muted small">${pushOn ? t('Включены') : t('Выключены')}</span></div>
       <div class="it" style="flex-direction:column;align-items:stretch">${standalone() ? '' : `<div class="small muted">${t('Сначала добавьте приложение на экран «Домой»: кнопка «Поделиться», затем «На экран «Домой»». Уведомления работают только оттуда.')}</div>`}
-      <button class="btn ${pushOn ? '' : 'main'}" id="pushb">${pushOn ? t('Выключить уведомления') : t('Включить уведомления')}</button></div></div>
+      <button class="btn ${pushOn ? '' : 'main'}" id="pushb">${pushOn ? t('Выключить уведомления') : t('Включить уведомления')}</button>
+      ${pushOn ? `<button class="btn" id="pusht" style="margin-top:10px">${t('Проверить уведомление')}</button><div class="small muted" style="margin-top:8px">${t('После нажатия сверните приложение: через несколько секунд должно прийти уведомление.')}</div>` : ''}</div></div>
     <div class="gh">${t('Подключение')}</div>
     <div class="card"><div class="it" style="flex-direction:column;align-items:stretch;gap:10px">
       <div class="row"><b class="grow">${t('Токен flespi')}</b><span class="small muted">${tok() ? t('Сохранён') : t('Не вписан')}</span></div>
@@ -256,6 +259,7 @@ document.addEventListener('click', e => {
   else if (d.lang) { LANG = d.lang; S.setItem('lang', LANG); document.documentElement.lang = LANG; render(); }
   else if (b.id === 'save') saveConn();
   else if (b.id === 'pushb') togglePush();
+  else if (b.id === 'pusht') { if (cmd('pushtest')) toast(t('Панель отправляет уведомление')); else toast(t('Нет связи с брокером')); }
 });
 function saveConn() {
   const v = $('tok').value.trim(), url = $('url').value.trim(), topic = $('topic').value.trim();
