@@ -4,6 +4,7 @@
 
 /* ---------- язык ---------- */
 const EN = {
+  'Движение': 'Motion', 'движение': 'motion', 'Уведомлять о движении у двери': 'Notify about motion at the door', 'Уведомления о движении включены': 'Motion notifications on', 'Уведомления о движении выключены': 'Motion notifications off', 'Не удалось: ': 'Failed: ',
   'Кадра пока нет': 'No frame yet', 'Кадр сохранён': 'Frame saved', 'Сохранить кадр': 'Save frame', 'Во весь экран': 'Full screen',
   'Главная': 'Home', 'Журнал': 'Activity', 'Настройки': 'Settings', 'Домофон': 'Intercom',
   'Панель на связи': 'Panel online', 'Панель не в сети': 'Panel offline', 'Нет связи с брокером': 'No broker connection',
@@ -165,7 +166,7 @@ function dayName(ts) {
   return d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long' });
 }
 const when = ts => { const dn = dayName(ts); return (dn === t('Сегодня') ? '' : dn + ', ') + hm(ts); };
-const stName = s => t({ answered: 'Ответили', missed: 'Пропущен', reset: 'Сброшен на панели', ring: 'Звонят', done: 'Завершён' }[s] || 'Завершён');
+const stName = s => t({ answered: 'Ответили', missed: 'Пропущен', reset: 'Сброшен на панели', ring: 'Звонят', done: 'Завершён', motion: 'Движение' }[s] || 'Завершён');
 
 /* ---------- экраны ---------- */
 function linkText() {
@@ -205,13 +206,13 @@ function home(l) {
     </div>
     <div class="row"><h2 class="grow">${t('Последние события')}</h2><button class="small" style="color:var(--accent);font-weight:700" data-go="log">${t('Все')}</button></div>
     ${st.calls.length ? `<div class="thumbs">${st.calls.slice(0, 3).map(c => `<button class="th" data-clip="${c.ts}" data-cd="${c.door}">
-      <div class="im">${shotOf(c) ? `<img src="${shotOf(c)}" alt="">` : ''}<span class="tag ${c.st === 'missed' ? 'miss' : ''}">${c.st === 'missed' ? t('пропущенный') : t('Дверь ') + c.door}</span><span class="pl">${ic('play', 12, 1)}</span></div>
+      <div class="im">${shotOf(c) ? `<img src="${shotOf(c)}" alt="">` : ''}<span class="tag ${c.st === 'missed' ? 'miss' : ''}">${c.st === 'missed' ? t('пропущенный') : c.st === 'motion' ? t('движение') : t('Дверь ') + c.door}</span><span class="pl">${ic('play', 12, 1)}</span></div>
       <span class="small"><b>${hm(c.ts)}</b> <span class="muted">${dayName(c.ts) === t('Сегодня') ? '' : dayName(c.ts)}</span></span></button>`).join('')}</div>` : `<div class="muted">${t('Вызовов пока не было')}</div>`}
     <button class="statusrow" data-go="set">${ic('cloud', 18)}<span class="grow">${t('Брокер')}: ${esc(st.url.replace(/^wss:\/\//, '').split('/')[0])} · ${esc(l[1])}</span></button>`;
 }
 function log() {
-  const f = st.filter, list = st.calls.filter(c => f === 'all' || (f === 'missed' ? c.st === 'missed' : c.door === +f));
-  let html = `<h1>${t('Журнал')}</h1><div class="chips">${[['all', 'Все события'], ['missed', 'Пропущенные'], ['1', 'Дверь 1'], ['2', 'Дверь 2']].map(x =>
+  const f = st.filter, list = st.calls.filter(c => f === 'all' || (f === 'missed' ? c.st === 'missed' : f === 'motion' ? c.st === 'motion' : c.door === +f));
+  let html = `<h1>${t('Журнал')}</h1><div class="chips">${[['all', 'Все события'], ['missed', 'Пропущенные'], ['1', 'Дверь 1'], ['2', 'Дверь 2'], ['motion', 'Движение']].map(x =>
     `<button data-f="${x[0]}" aria-pressed="${f === x[0]}">${x[0] === '1' || x[0] === '2' ? t('Дверь ') + x[0] : t(x[1])}</button>`).join('')}</div>`;
   if (!list.length) html += `<div class="muted">${t('Нет событий')}</div>`;
   let day = '';
@@ -235,6 +236,7 @@ function settings() {
     <div class="card"><div class="it">${ic('bell')}<span class="grow">${t('Уведомления о звонке')}</span><span class="muted small">${pushOn ? t('Включены') : t('Выключены')}</span></div>
       <div class="it" style="flex-direction:column;align-items:stretch">${standalone() ? '' : `<div class="small muted">${t('Сначала добавьте приложение на экран «Домой»: кнопка «Поделиться», затем «На экран «Домой»». Уведомления работают только оттуда.')}</div>`}
       <button class="btn ${pushOn ? '' : 'main'}" id="pushb">${pushOn ? t('Выключить уведомления') : t('Включить уведомления')}</button>
+      ${pushOn ? `<label class="row" style="margin-top:10px;gap:10px"><input type="checkbox" id="pushm" ${S.getItem('pushm') === '0' ? '' : 'checked'} style="width:22px;height:22px"><span class="grow">${t('Уведомлять о движении у двери')}</span></label>` : ''}
       ${pushOn ? `<button class="btn" id="pusht" style="margin-top:10px">${t('Проверить уведомление')}</button><div class="small muted" style="margin-top:8px">${t('После нажатия сверните приложение: через несколько секунд должно прийти уведомление.')}</div>` : ''}</div></div>
     <div class="gh">${t('Подключение')}</div>
     <div class="card"><div class="it" style="flex-direction:column;align-items:stretch;gap:10px">
@@ -300,10 +302,23 @@ async function togglePush() {
     if (sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== key.join()) { await sub.unsubscribe(); sub = null; }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     const j = sub.toJSON();
-    M.publish(T('push'), JSON.stringify({ op: 'add', endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG }), 1);
+    M.publish(T('push'), JSON.stringify({ op: 'add', endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG, motion: S.getItem('pushm') === '0' ? '0' : '1' }), 1);
     S.setItem('push', '1'); toast(t('Уведомления включены')); render();
   } catch (e) { toast(t('Не удалось включить уведомления: ') + e.message); }
 }
+
+/* переключатель «движение»: та же подписка с новой пометкой */
+async function pushMotion(on) {
+  S.setItem('pushm', on ? '1' : '0');
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub || !M || !M.up) { toast(t('Нет связи с брокером')); return; }
+    const j = sub.toJSON();
+    M.publish(T('push'), JSON.stringify({ op: 'add', endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: LANG, motion: on ? '1' : '0' }), 1);
+    toast(on ? t('Уведомления о движении включены') : t('Уведомления о движении выключены'));
+  } catch (e) { toast(t('Не удалось: ') + e.message); }
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'pushm') pushMotion(e.target.checked); });
 
 /* ---------- живое видео, звук, разговор ---------- */
 const LV = { d: 0, dec: null, ts: 0, wantKey: true, ac: null, next: 0, muted: false, talk: false, mic: null, frames: 0, keep: 0, at: 0, unlock: 0, opening: false, clock: 0 };
@@ -485,6 +500,8 @@ function callEvent(j) {
     if (!$('lv').hidden) { if (LV.d !== j.door) lvStart(j.door); lvButtons(); }
     else if (document.visibilityState === 'visible') liveOpen(j.door, false);
     setTimeout(() => cmd('hist'), 4000);
+  } else if (j.event === 'motion') {
+    setTimeout(() => cmd('hist'), 3000);
   } else if (j.event === 'end' || j.event === 'talk') {
     if (j.event === 'end' && st.ring && st.ring.door === j.door) st.ring = null;
     if (!$('lv').hidden) lvButtons();
@@ -605,7 +622,7 @@ if ('serviceWorker' in navigator) {
 }
 function openFromPush(kind, door, ts) {
   if (kind === 'call') { st.ring = { door, ts }; liveOpen(door, false); }
-  else { st.tab = 'log'; st.filter = 'missed'; render(); }
+  else { st.tab = 'log'; st.filter = kind === 'motion' ? 'motion' : 'missed'; render(); }
 }
 render();
 connect();
@@ -613,5 +630,6 @@ connect();
   const q = new URLSearchParams(location.search);
   if (q.get('call')) setTimeout(() => openFromPush('call', +q.get('call'), +q.get('ts')), 300);
   else if (q.get('missed')) openFromPush('missed', +q.get('missed'), +q.get('ts'));
+  else if (q.get('motion')) openFromPush('motion', +q.get('motion'), +q.get('ts'));
   if (q.toString()) history.replaceState(null, '', location.pathname);
 }
